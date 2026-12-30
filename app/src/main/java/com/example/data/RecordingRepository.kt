@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -291,44 +290,6 @@ class RecordingRepository(
             }.orEmpty()
         } catch (_: Exception) {
             ""
-        }
-    }
-
-    fun fetchLatestCallLogEntry(): Triple<String, String, CallDirection>? {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_CALL_LOG,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) return null
-
-        return try {
-            context.contentResolver.query(
-                CallLog.Calls.CONTENT_URI,
-                arrayOf(
-                    CallLog.Calls.NUMBER,
-                    CallLog.Calls.CACHED_NAME,
-                    CallLog.Calls.TYPE,
-                ),
-                null,
-                null,
-                "${CallLog.Calls.DATE} DESC",
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val number = cursor.getString(0).orEmpty()
-                    val name = cursor.getString(1).orEmpty()
-                    val type = cursor.getInt(2)
-                    val dir = when (type) {
-                        CallLog.Calls.INCOMING_TYPE -> CallDirection.INCOMING
-                        CallLog.Calls.OUTGOING_TYPE -> CallDirection.OUTGOING
-                        else -> CallDirection.UNKNOWN
-                    }
-                    Triple(number, name, dir)
-                } else {
-                    null
-                }
-            }
-        } catch (_: Exception) {
-            null
         }
     }
 

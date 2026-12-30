@@ -135,10 +135,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _snackbarEvents.tryEmit(err)
                     CallRecordingService.clearTransientMessages()
                 }
-                recState.lastSavedId?.let { savedId ->
+                recState.lastSavedId?.let { _ ->
                     _snackbarEvents.tryEmit("Recording saved locally.")
                     CallRecordingService.clearTransientMessages()
-                    maybeEnrichLatestRecording(savedId)
                 }
             }
         }
@@ -423,22 +422,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepo.setConsentReminderEnabled(enabled) }
     }
 
-    fun setAutoEnrichFromCallLog(enabled: Boolean) {
-        viewModelScope.launch { settingsRepo.setAutoEnrichFromCallLog(enabled) }
-    }
-
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settingsRepo.setThemeMode(mode) }
-    }
-
-    private suspend fun maybeEnrichLatestRecording(savedId: Long) {
-        if (!settings.value.autoEnrichFromCallLog) return
-        val latestCall = repository.fetchLatestCallLogEntry() ?: return
-        val rec = repository.getAllSnapshot().firstOrNull { it.id == savedId } ?: return
-        if (rec.phoneNumber.isBlank()) {
-            val resolvedName = latestCall.second.ifBlank { repository.lookupContactName(latestCall.first) }
-            repository.updateCallerInfo(savedId, latestCall.first, resolvedName, latestCall.third)
-        }
     }
 
     override fun onCleared() {

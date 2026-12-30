@@ -24,7 +24,6 @@ data class AppSettings(
     val autoStopOnCallEnd: Boolean = true,
     val callPromptNotificationEnabled: Boolean = true,
     val consentReminderEnabled: Boolean = true,
-    val autoEnrichFromCallLog: Boolean = false,
     val syncFolderUri: String? = null,
     val syncFolderLabel: String? = null,
     val lastSyncAt: Long? = null,
@@ -43,7 +42,6 @@ class SettingsRepository(private val context: Context) {
         val AUTO_STOP_ON_CALL_END = booleanPreferencesKey("auto_stop_on_call_end")
         val CALL_PROMPT_NOTIFICATION = booleanPreferencesKey("call_prompt_notification")
         val CONSENT_REMINDER = booleanPreferencesKey("consent_reminder")
-        val AUTO_ENRICH_CALL_LOG = booleanPreferencesKey("auto_enrich_call_log")
         val SYNC_FOLDER_URI = stringPreferencesKey("sync_folder_uri")
         val SYNC_FOLDER_LABEL = stringPreferencesKey("sync_folder_label")
         val LAST_SYNC_AT = longPreferencesKey("last_sync_at")
@@ -61,7 +59,6 @@ class SettingsRepository(private val context: Context) {
             autoStopOnCallEnd = prefs[Keys.AUTO_STOP_ON_CALL_END] ?: true,
             callPromptNotificationEnabled = prefs[Keys.CALL_PROMPT_NOTIFICATION] ?: true,
             consentReminderEnabled = prefs[Keys.CONSENT_REMINDER] ?: true,
-            autoEnrichFromCallLog = prefs[Keys.AUTO_ENRICH_CALL_LOG] ?: false,
             syncFolderUri = prefs[Keys.SYNC_FOLDER_URI],
             syncFolderLabel = prefs[Keys.SYNC_FOLDER_LABEL],
             lastSyncAt = prefs[Keys.LAST_SYNC_AT],
@@ -99,10 +96,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setConsentReminderEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.CONSENT_REMINDER] = enabled }
-    }
-
-    suspend fun setAutoEnrichFromCallLog(enabled: Boolean) {
-        context.settingsDataStore.edit { it[Keys.AUTO_ENRICH_CALL_LOG] = enabled }
     }
 
     suspend fun setSyncFolder(uri: String?, label: String?) {

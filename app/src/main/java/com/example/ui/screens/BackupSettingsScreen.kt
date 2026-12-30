@@ -65,7 +65,6 @@ fun BackupSettingsScreen(
     onFloatingOverlayToggle: (Boolean) -> Unit,
     onCallPromptToggle: (Boolean) -> Unit,
     onConsentReminderToggle: (Boolean) -> Unit,
-    onAutoEnrichToggle: (Boolean) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -348,13 +347,6 @@ fun BackupSettingsScreen(
                             checked = settings.consentReminderEnabled,
                             onCheckedChange = onConsentReminderToggle,
                             testTag = "toggle_consent_reminder",
-                        )
-                        SettingToggleRow(
-                            title = "Match Caller from Call Log",
-                            subtitle = "Optional. Uses READ_CALL_LOG if granted to attach recent number & direction after saving.",
-                            checked = settings.autoEnrichFromCallLog,
-                            onCheckedChange = onAutoEnrichToggle,
-                            testTag = "toggle_call_log_enrich",
                         )
                     }
                 }

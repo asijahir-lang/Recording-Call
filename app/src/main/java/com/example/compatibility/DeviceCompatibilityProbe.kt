@@ -43,7 +43,6 @@ data class DeviceCompatibilityReport(
     val recordAudioGranted: Boolean,
     val phoneStateGranted: Boolean,
     val contactsGranted: Boolean,
-    val callLogGranted: Boolean,
     val notificationsGranted: Boolean,
     val overlayGranted: Boolean,
     val directVoiceCallProbeResult: String,
@@ -98,7 +97,6 @@ class DeviceCompatibilityProbe(private val context: Context) {
         val recordAudioGranted = hasPermission(Manifest.permission.RECORD_AUDIO)
         val phoneStateGranted = hasPermission(Manifest.permission.READ_PHONE_STATE)
         val contactsGranted = hasPermission(Manifest.permission.READ_CONTACTS)
-        val callLogGranted = hasPermission(Manifest.permission.READ_CALL_LOG)
         val notificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             hasPermission(Manifest.permission.POST_NOTIFICATIONS)
         } else {
@@ -205,13 +203,9 @@ class DeviceCompatibilityProbe(private val context: Context) {
             add(
                 CapabilityItem(
                     id = "caller_metadata",
-                    title = "Caller Number & Contact Enrichment",
-                    status = when {
-                        callLogGranted && contactsGranted -> CapabilityLevel.SUPPORTED
-                        callLogGranted || contactsGranted -> CapabilityLevel.LIMITED
-                        else -> CapabilityLevel.LIMITED
-                    },
-                    detail = "Contacts: ${if (contactsGranted) "Granted" else "Not granted"} • Call Log: ${if (callLogGranted) "Granted" else "Optional (sideloaded APKs)"}. Used locally only to label recordings.",
+                    title = "Caller Number & Contact Labels",
+                    status = if (contactsGranted) CapabilityLevel.SUPPORTED else CapabilityLevel.LIMITED,
+                    detail = "Contacts: ${if (contactsGranted) "Granted" else "Optional"}. Labels recordings from Contacts and HyperOS filenames without requesting restricted Call Log access.",
                 ),
             )
             add(
@@ -253,7 +247,6 @@ class DeviceCompatibilityProbe(private val context: Context) {
             recordAudioGranted = recordAudioGranted,
             phoneStateGranted = phoneStateGranted,
             contactsGranted = contactsGranted,
-            callLogGranted = callLogGranted,
             notificationsGranted = notificationsGranted,
             overlayGranted = overlayGranted,
             directVoiceCallProbeResult = directProbeResult,

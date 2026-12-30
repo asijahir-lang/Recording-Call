@@ -271,7 +271,6 @@ fun SmartCallRecorderRoot(viewModel: MainViewModel) {
                                 onFloatingOverlayToggle = viewModel::setFloatingOverlayEnabled,
                                 onCallPromptToggle = viewModel::setCallPromptEnabled,
                                 onConsentReminderToggle = viewModel::setConsentReminderEnabled,
-                                onAutoEnrichToggle = viewModel::setAutoEnrichFromCallLog,
                                 onThemeModeChange = viewModel::setThemeMode,
                             )
                         }

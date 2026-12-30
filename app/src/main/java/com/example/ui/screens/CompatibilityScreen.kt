@@ -317,39 +317,26 @@ fun CompatibilityScreen(
                         PermissionLine("Microphone (manual capture & probe)", report.recordAudioGranted)
                         PermissionLine("Phone State (call prompts)", report.phoneStateGranted)
                         PermissionLine("Contacts (display caller names)", report.contactsGranted)
-                        PermissionLine("Call Log (optional, sideloaded APKs)", report.callLogGranted)
                         PermissionLine("Notifications (recording status)", report.notificationsGranted)
                         PermissionLine("Overlay Button (display over call screen)", report.overlayGranted)
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = {
-                                    val req = buildList {
-                                        add(Manifest.permission.RECORD_AUDIO)
-                                        add(Manifest.permission.READ_PHONE_STATE)
-                                        add(Manifest.permission.READ_CONTACTS)
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                            add(Manifest.permission.POST_NOTIFICATIONS)
-                                        }
+                        Button(
+                            onClick = {
+                                val req = buildList {
+                                    add(Manifest.permission.RECORD_AUDIO)
+                                    add(Manifest.permission.READ_PHONE_STATE)
+                                    add(Manifest.permission.READ_CONTACTS)
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        add(Manifest.permission.POST_NOTIFICATIONS)
                                     }
-                                    permissionLauncher.launch(req.toTypedArray())
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("grant_core_permissions_button"),
-                            ) {
-                                Text("Grant Core")
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    permissionLauncher.launch(arrayOf(Manifest.permission.READ_CALL_LOG))
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("grant_call_log_button"),
-                            ) {
-                                Text("Optional Call Log")
-                            }
+                                }
+                                permissionLauncher.launch(req.toTypedArray())
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("grant_core_permissions_button"),
+                        ) {
+                            Text("Grant Core Permissions")
                         }
                         if (!report.overlayGranted) {
                             OutlinedButton(

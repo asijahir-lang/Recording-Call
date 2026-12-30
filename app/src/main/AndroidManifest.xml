@@ -18,14 +18,6 @@
     <!-- Optional contacts lookup to display saved contact names alongside caller numbers -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
-    <!--
-      Optional Call Log access for post-call metadata enrichment (caller number, direction, duration).
-      NOTE: Requested only when the user explicitly opts in from Device/Settings.
-      For Google Play distribution, non-default dialers should omit READ_CALL_LOG or request
-      Play Console policy exception; works directly on sideloaded APKs on Redmi Note 15 / HyperOS 3.
-    -->
-    <uses-permission android:name="android.permission.READ_CALL_LOG" />
-
     <!-- Optional overlay permission so user can display the draggable record+timer pill over call screens -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
