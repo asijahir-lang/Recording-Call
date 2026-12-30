@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Audio recording (runtime permission) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Foreground service for compliant microphone recording on Android 14-16 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <!-- Notifications for active recording status and call-state manual prompt (runtime API 33+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Optional phone state detection to prompt manual recording / check auto-record availability -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+
+    <!-- Optional contacts lookup to display saved contact names alongside caller numbers -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!--
+      Optional Call Log access for post-call metadata enrichment (caller number, direction, duration).
+      NOTE: Requested only when the user explicitly opts in from Device/Settings.
+      For Google Play distribution, non-default dialers should omit READ_CALL_LOG or request
+      Play Console policy exception; works directly on sideloaded APKs on Redmi Note 15 / HyperOS 3.
+    -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+
+    <!-- Optional overlay permission so user can display the draggable record+timer pill over call screens -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Scoped package queries for HyperOS / Xiaomi & Google dialer compatibility checks -->
+    <queries>
+        <package android:name="com.android.incallui" />
+        <package android:name="com.android.contacts" />
+        <package android:name="com.miui.soundrecorder" />
+        <package android:name="com.google.android.dialer" />
+        <package android:name="com.xiaomi.phone" />
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="audio/*" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".SmartCallRecorderApp"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MyApplication">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MyApplication"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Foreground service for compliant local microphone / speakerphone recording -->
+        <service
+            android:name=".recording.CallRecordingService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- Floating draggable call-screen button with live recording timer -->
+        <service
+            android:name=".recording.CallOverlayService"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Broadcast receiver for phone call state changes (requires READ_PHONE_STATE) -->
+        <receiver
+            android:name=".recording.CallStateReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PHONE_STATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- FileProvider for safe sharing/exporting of saved audio recordings -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+    </application>
+
+</manifest>

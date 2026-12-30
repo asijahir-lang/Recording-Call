@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Keep user preferences backed up; exclude private call audio files from automatic cloud backup (use in-app ZIP Backup instead) -->
+    <include domain="sharedpref" path="." />
+    <exclude domain="file" path="recordings/" />
+    <exclude domain="database" path="smart_call_recorder.db" />
+</full-backup-content>

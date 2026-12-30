@@ -1,0 +1,6 @@
+{
+  "name": "Smart All Call Recorder",
+  "description": "Local call recording utility with Android 16 and HyperOS 3 compatibility diagnostics, manual foreground audio capture, HyperOS system recording folder sync, playback, favorites, search, and ZIP backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

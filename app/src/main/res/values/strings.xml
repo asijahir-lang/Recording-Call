@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Smart All Call Recorder</string>
+    <string name="notif_channel_recording_name">Active Recording</string>
+    <string name="notif_channel_recording_desc">Shown while microphone recording is active</string>
+    <string name="notif_channel_call_prompt_name">Call Recording Prompts</string>
+    <string name="notif_channel_call_prompt_desc">Offers one-tap manual recording or sync reminders on phone calls</string>
+    <string name="recording_notif_title">Recording in progress</string>
+    <string name="recording_notif_paused">Recording paused</string>
+    <string name="recording_notif_text">Capturing local microphone audio. Tap to open controls.</string>
+    <string name="recording_notif_stop">Stop &amp; Save</string>
+    <string name="call_prompt_title">Call detected — Ready to record</string>
+    <string name="call_prompt_body">Android 16 restricts direct cellular capture. Tap to open manual speakerphone recording.</string>
+    <string name="call_ended_sync_title">Call ended</string>
+    <string name="call_ended_sync_body">If HyperOS dialer recorded this call, tap to sync your system call folder.</string>
+    <string name="share_chooser_title">Share call recording</string>
+</resources>
