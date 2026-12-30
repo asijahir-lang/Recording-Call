@@ -99,22 +99,4 @@ object HyperOsHelper {
             }
         }
     }
-
-    fun openNotificationAccessSettings(context: Context) {
-        val candidates = listOf(
-            com.example.recording.CallNotificationListenerService.buildSettingsIntent(context),
-            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            },
-            buildAppDetailsIntent(context),
-        )
-        for (intent in candidates) {
-            try {
-                context.startActivity(intent)
-                return
-            } catch (_: Exception) {
-                // fallback
-            }
-        }
-    }
 }

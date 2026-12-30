@@ -158,4 +158,12 @@ class ExampleRobolectricTest {
             ),
         )
     }
+
+    @Test
+    fun mainActivity_launchesWithoutCrashing() {
+        val controller = org.robolectric.Robolectric.buildActivity(MainActivity::class.java)
+        controller.create().start().resume()
+        assertTrue(controller.get() != null)
+        controller.pause().stop().destroy()
+    }
 }

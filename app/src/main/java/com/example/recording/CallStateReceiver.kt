@@ -90,10 +90,7 @@ class CallStateReceiver : BroadcastReceiver() {
                     true
                 }
 
-                val notifInfo = CallNotificationListenerService.activeCallInfo.value
-                val callerPhone = effectiveNumber.ifBlank { notifInfo.phoneNumber }
-                val callerName = notifInfo.callerName
-                val hasNotifAccess = CallNotificationListenerService.isNotificationAccessEnabled(context)
+                val callerPhone = effectiveNumber
 
                 when (state) {
                     TelephonyManager.EXTRA_STATE_RINGING -> {
@@ -102,9 +99,10 @@ class CallStateReceiver : BroadcastReceiver() {
                                 context = context,
                                 direction = CallDirection.INCOMING,
                                 phoneNumber = callerPhone,
-                                contactName = callerName,
+                                contactName = "",
                                 autoStart = false,
                                 waitingForAnswer = true,
+                                waitingLabel = "WAITING ANSWER...",
                                 previewMode = false,
                             )
                         }
@@ -119,24 +117,18 @@ class CallStateReceiver : BroadcastReceiver() {
                             !settings.autoRecordAttemptEnabled -> false
                             isIncomingAnswered -> true
                             !settings.waitForCallAnswer -> true
-                            notifInfo.isConnected -> true
                             else -> false
                         }
 
                         if (settings.floatingOverlayEnabled && canOverlay) {
-                            val waitingLabel = if (!isIncomingAnswered && settings.waitForCallAnswer && !hasNotifAccess) {
-                                "TAP WHEN ANSWERED"
-                            } else {
-                                "WAITING ANSWER..."
-                            }
                             CallOverlayService.show(
                                 context = context,
                                 direction = resolvedDirection,
                                 phoneNumber = callerPhone,
-                                contactName = callerName,
+                                contactName = "",
                                 autoStart = shouldStartNow,
                                 waitingForAnswer = !shouldStartNow,
-                                waitingLabel = waitingLabel,
+                                waitingLabel = "TAP WHEN ANSWERED",
                                 previewMode = false,
                             )
                         } else if (shouldStartNow) {
@@ -145,7 +137,7 @@ class CallStateReceiver : BroadcastReceiver() {
                                     context = context,
                                     title = "",
                                     phone = callerPhone,
-                                    contact = callerName,
+                                    contact = "",
                                     direction = resolvedDirection,
                                     inputSource = settings.inputSource,
                                     format = settings.audioFormat,
@@ -168,7 +160,6 @@ class CallStateReceiver : BroadcastReceiver() {
                             CallRecordingService.stopIfAutoStarted(context)
                         }
                         CallOverlayService.hide(context)
-                        CallNotificationListenerService.clearActiveCallInfo()
                         cancelNotification(context, NOTIF_CALL_PROMPT)
                         if (settings.callPromptNotificationEnabled && notifOk &&
                             !settings.syncFolderUri.isNullOrBlank()

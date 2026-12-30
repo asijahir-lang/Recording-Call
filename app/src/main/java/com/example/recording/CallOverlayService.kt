@@ -322,13 +322,12 @@ class CallOverlayService : Service() {
 
         scope.launch {
             val settings = (application as SmartCallRecorderApp).container.settingsRepository.getSnapshot()
-            val notifInfo = CallNotificationListenerService.activeCallInfo.value
             try {
                 CallRecordingService.start(
                     context = this@CallOverlayService,
                     title = "",
-                    phone = callNumber.ifBlank { notifInfo.phoneNumber },
-                    contact = callContact.ifBlank { notifInfo.callerName },
+                    phone = callNumber,
+                    contact = callContact,
                     direction = callDirection,
                     inputSource = settings.inputSource,
                     format = settings.audioFormat,
@@ -350,13 +349,12 @@ class CallOverlayService : Service() {
         scope.launch {
             val settings = (application as SmartCallRecorderApp).container.settingsRepository.getSnapshot()
             if (!settings.autoRecordAttemptEnabled) return@launch
-            val notifInfo = CallNotificationListenerService.activeCallInfo.value
             try {
                 CallRecordingService.start(
                     context = this@CallOverlayService,
                     title = "",
-                    phone = callNumber.ifBlank { notifInfo.phoneNumber },
-                    contact = callContact.ifBlank { notifInfo.callerName },
+                    phone = callNumber,
+                    contact = callContact,
                     direction = callDirection,
                     inputSource = settings.inputSource,
                     format = settings.audioFormat,

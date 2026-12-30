@@ -226,7 +226,6 @@ fun SmartCallRecorderRoot(viewModel: MainViewModel) {
                                 phoneStateGranted = compatibility.phoneStateGranted,
                                 overlayGranted = compatibility.overlayGranted,
                                 batteryUnrestricted = viewModel.isBatteryUnrestricted(),
-                                notificationAccessGranted = viewModel.isNotificationAccessEnabled(),
                                 isOverlayVisible = isOverlayVisible,
                                 isMonitorRunning = isMonitorRunning,
                                 onStartRecording = viewModel::startManualRecording,
@@ -242,7 +241,6 @@ fun SmartCallRecorderRoot(viewModel: MainViewModel) {
                                 onRequestOverlayPermission = {
                                     context.startActivity(viewModel.buildOverlayPermissionIntent())
                                 },
-                                onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
                                 onOpenBatterySettings = viewModel::openBatterySettings,
                                 onOpenXiaomiPopups = viewModel::openXiaomiOtherPermissions,
                                 onOpenXiaomiAutostart = viewModel::openXiaomiAutostart,

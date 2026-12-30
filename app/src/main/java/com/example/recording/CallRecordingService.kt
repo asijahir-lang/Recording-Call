@@ -136,16 +136,13 @@ class CallRecordingService : Service() {
 
         val app = application as SmartCallRecorderApp
         val repo = app.container.recordingRepository
-        val activeNotifInfo = CallNotificationListenerService.activeCallInfo.value
         val nowMs = System.currentTimeMillis()
         recordingCreatedAtMs = nowMs
 
         currentFormat = format
         currentDirection = direction
         currentPhone = phone.trim()
-            .ifBlank { activeNotifInfo.phoneNumber.trim() }
         currentContact = contact.trim()
-            .ifBlank { activeNotifInfo.callerName.trim() }
         if (currentPhone.isBlank() && currentContact.isNotBlank()) {
             currentPhone = repo.lookupPhoneByContactName(currentContact)
         }
@@ -325,9 +322,8 @@ class CallRecordingService : Service() {
         restoreSpeakerphoneIfChanged()
 
         if (file != null && file.exists() && file.length() > 0L && stopError == null) {
-            val activeNotif = CallNotificationListenerService.activeCallInfo.value
-            val savedPhoneRaw = currentPhone.ifBlank { activeNotif.phoneNumber.trim() }
-            val savedContactRaw = currentContact.ifBlank { activeNotif.callerName.trim() }
+            val savedPhoneRaw = currentPhone.trim()
+            val savedContactRaw = currentContact.trim()
             val savedDir = currentDirection
             val savedMime = currentFormat.mimeType
             val savedAtMs = recordingCreatedAtMs.takeIf { it > 0L } ?: System.currentTimeMillis()

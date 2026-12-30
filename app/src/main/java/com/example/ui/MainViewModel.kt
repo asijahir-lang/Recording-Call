@@ -450,11 +450,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun isBatteryUnrestricted(): Boolean = HyperOsHelper.isBatteryOptimizationIgnored(app)
 
-    fun isNotificationAccessEnabled(): Boolean =
-        com.example.recording.CallNotificationListenerService.isNotificationAccessEnabled(app)
-
-    fun openNotificationAccessSettings() = HyperOsHelper.openNotificationAccessSettings(app)
-
     fun openBatterySettings() {
         try {
             app.startActivity(HyperOsHelper.buildBatteryOptimizationIntent(app))

@@ -80,7 +80,6 @@ fun RecordScreen(
     phoneStateGranted: Boolean,
     overlayGranted: Boolean,
     batteryUnrestricted: Boolean,
-    notificationAccessGranted: Boolean,
     isOverlayVisible: Boolean,
     isMonitorRunning: Boolean,
     onStartRecording: (title: String, phone: String, contact: String, direction: CallDirection) -> Unit,
@@ -94,7 +93,6 @@ fun RecordScreen(
     onFloatingOverlayToggle: (Boolean) -> Unit,
     onToggleCallMonitor: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
-    onOpenNotificationAccess: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenXiaomiPopups: () -> Unit,
     onOpenXiaomiAutostart: () -> Unit,
@@ -472,7 +470,7 @@ fun RecordScreen(
                                     style = MaterialTheme.typography.titleSmall,
                                 )
                                 Text(
-                                    text = "Incoming starts when answered; outgoing waits for active call timer (enable Answer & Caller Access below).",
+                                    text = "Incoming starts automatically on Answer; outgoing shows TAP WHEN ANSWERED so ringback tones are never recorded.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -576,26 +574,15 @@ fun RecordScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                                 Text(
-                                    text = "Phone State: ${if (phoneStateGranted) "OK" else "Needed"} • Overlay: ${if (overlayGranted) "OK" else "Needed"} • Answer/Caller: ${if (notificationAccessGranted) "OK" else "Needed"} • Battery: ${if (batteryUnrestricted) "Unrestricted" else "Restrict check"}",
+                                    text = "Phone State: ${if (phoneStateGranted) "OK" else "Needed"} • Overlay: ${if (overlayGranted) "OK" else "Needed"} • Battery: ${if (batteryUnrestricted) "Unrestricted" else "Set No restrictions"}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    text = "Enable Answer/Caller Access so outgoing calls start ONLY when answered and saved files automatically include caller number, date & time (no Call Log permission needed).",
+                                    text = "Third-party apps cannot sit inside Google Phone's own Keypad/Mute/Speaker row — the floating timer pill appears directly above it when Pop-ups & Autostart are enabled. Notification Listener was removed in v1.4 so Play Protect will not hard-block installs.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                FilledTonalButton(
-                                    onClick = onOpenNotificationAccess,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("enable_caller_access_button"),
-                                ) {
-                                    Text(
-                                        if (notificationAccessGranted) "Answer & Caller Access: Enabled"
-                                        else "Enable Answer & Caller Access",
-                                    )
-                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),

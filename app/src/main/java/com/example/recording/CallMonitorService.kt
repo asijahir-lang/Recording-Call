@@ -53,9 +53,6 @@ class CallMonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         telephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-        CallNotificationListenerService.onCallConnectedListener = { info ->
-            handleDialerCallConnected(info)
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -152,27 +149,6 @@ class CallMonitorService : Service() {
         }
     }
 
-    private fun handleDialerCallConnected(info: ActiveDialerNotificationInfo) {
-        if (lastCallState != TelephonyManager.CALL_STATE_OFFHOOK) return
-        if (autoTriggeredForCurrentCall) return
-        if (CallRecordingService.state.value.isRecording) return
-
-        val app = applicationContext as? SmartCallRecorderApp ?: return
-        scope.launch {
-            val settings = app.container.settingsRepository.getSnapshot()
-            if (!settings.autoRecordAttemptEnabled) return@launch
-            autoTriggeredForCurrentCall = true
-            val canOverlay = Settings.canDrawOverlays(this@CallMonitorService)
-            triggerRecordingStart(
-                direction = lastDirection,
-                phoneNumber = info.phoneNumber,
-                contactName = info.callerName,
-                settings = settings,
-                canOverlay = canOverlay,
-            )
-        }
-    }
-
     private fun handleCallState(state: Int) {
         if (state == lastCallState) return
         val prev = lastCallState
@@ -182,8 +158,6 @@ class CallMonitorService : Service() {
         scope.launch {
             val settings = app.container.settingsRepository.getSnapshot()
             val canOverlay = Settings.canDrawOverlays(this@CallMonitorService)
-            val notifInfo = CallNotificationListenerService.activeCallInfo.value
-            val hasNotifAccess = CallNotificationListenerService.isNotificationAccessEnabled(this@CallMonitorService)
 
             when (state) {
                 TelephonyManager.CALL_STATE_RINGING -> {
@@ -193,10 +167,11 @@ class CallMonitorService : Service() {
                         CallOverlayService.show(
                             context = this@CallMonitorService,
                             direction = CallDirection.INCOMING,
-                            phoneNumber = notifInfo.phoneNumber,
-                            contactName = notifInfo.callerName,
+                            phoneNumber = "",
+                            contactName = "",
                             autoStart = false,
                             waitingForAnswer = true,
+                            waitingLabel = "WAITING ANSWER...",
                             previewMode = false,
                         )
                     }
@@ -211,13 +186,12 @@ class CallMonitorService : Service() {
                     }
 
                     // INCOMING answered (RINGING -> OFFHOOK) starts immediately.
-                    // OUTGOING waits until dialer notification confirms the remote party answered
-                    // whenever waitForCallAnswer is enabled.
+                    // OUTGOING waits for user tap on the floating button when waitForCallAnswer is enabled
+                    // so dialing/ringback tones are never recorded prematurely.
                     val shouldStartNow = when {
                         !settings.autoRecordAttemptEnabled -> false
                         isIncomingAnswered -> true
                         !settings.waitForCallAnswer -> true
-                        notifInfo.isConnected -> true
                         else -> false
                     }
 
@@ -225,25 +199,20 @@ class CallMonitorService : Service() {
                         autoTriggeredForCurrentCall = true
                         triggerRecordingStart(
                             direction = lastDirection,
-                            phoneNumber = notifInfo.phoneNumber,
-                            contactName = notifInfo.callerName,
+                            phoneNumber = "",
+                            contactName = "",
                             settings = settings,
                             canOverlay = canOverlay,
                         )
                     } else if (settings.floatingOverlayEnabled && canOverlay) {
-                        val waitingLabel = if (!isIncomingAnswered && settings.waitForCallAnswer && !hasNotifAccess) {
-                            "TAP WHEN ANSWERED"
-                        } else {
-                            "WAITING ANSWER..."
-                        }
                         CallOverlayService.show(
                             context = this@CallMonitorService,
                             direction = lastDirection,
-                            phoneNumber = notifInfo.phoneNumber,
-                            contactName = notifInfo.callerName,
+                            phoneNumber = "",
+                            contactName = "",
                             autoStart = false,
                             waitingForAnswer = true,
-                            waitingLabel = waitingLabel,
+                            waitingLabel = "TAP WHEN ANSWERED",
                             previewMode = false,
                         )
                     }
@@ -255,7 +224,6 @@ class CallMonitorService : Service() {
                         CallRecordingService.stopIfAutoStarted(this@CallMonitorService)
                     }
                     CallOverlayService.hide(this@CallMonitorService)
-                    CallNotificationListenerService.clearActiveCallInfo()
                 }
             }
         }
