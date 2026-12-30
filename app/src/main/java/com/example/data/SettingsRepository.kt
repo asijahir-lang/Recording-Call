@@ -19,7 +19,7 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 data class AppSettings(
     val audioFormat: AudioFormatOption = AudioFormatOption.M4A_STANDARD,
     val inputSource: RecorderInputSource = RecorderInputSource.MIC,
-    val autoRecordAttemptEnabled: Boolean = false,
+    val autoRecordAttemptEnabled: Boolean = true,
     val floatingOverlayEnabled: Boolean = true,
     val autoStopOnCallEnd: Boolean = true,
     val callPromptNotificationEnabled: Boolean = true,
@@ -54,7 +54,7 @@ class SettingsRepository(private val context: Context) {
         AppSettings(
             audioFormat = AudioFormatOption.fromNameSafe(prefs[Keys.AUDIO_FORMAT]),
             inputSource = RecorderInputSource.fromNameSafe(prefs[Keys.INPUT_SOURCE]),
-            autoRecordAttemptEnabled = prefs[Keys.AUTO_RECORD_ATTEMPT] ?: false,
+            autoRecordAttemptEnabled = prefs[Keys.AUTO_RECORD_ATTEMPT] ?: true,
             floatingOverlayEnabled = prefs[Keys.FLOATING_OVERLAY] ?: true,
             autoStopOnCallEnd = prefs[Keys.AUTO_STOP_ON_CALL_END] ?: true,
             callPromptNotificationEnabled = prefs[Keys.CALL_PROMPT_NOTIFICATION] ?: true,

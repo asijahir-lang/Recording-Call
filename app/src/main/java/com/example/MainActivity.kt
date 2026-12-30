@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshCompatibility(runActiveProbe = false)
+        viewModel.ensureCallMonitorRunningIfAllowed()
     }
 
     private fun handleNavigationIntent(intent: Intent?) {

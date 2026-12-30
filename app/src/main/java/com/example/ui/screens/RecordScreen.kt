@@ -77,8 +77,11 @@ import com.example.ui.theme.LocalSemanticColors
 fun RecordScreen(
     recordingState: ActiveRecordingState,
     settings: AppSettings,
+    phoneStateGranted: Boolean,
     overlayGranted: Boolean,
+    batteryUnrestricted: Boolean,
     isOverlayVisible: Boolean,
+    isMonitorRunning: Boolean,
     onStartRecording: (title: String, phone: String, contact: String, direction: CallDirection) -> Unit,
     onPauseRecording: () -> Unit,
     onResumeRecording: () -> Unit,
@@ -86,7 +89,11 @@ fun RecordScreen(
     onInputSourceChange: (RecorderInputSource) -> Unit,
     onAutoStartToggle: (Boolean) -> Unit,
     onFloatingOverlayToggle: (Boolean) -> Unit,
+    onToggleCallMonitor: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onOpenXiaomiPopups: () -> Unit,
+    onOpenXiaomiAutostart: () -> Unit,
     onTogglePreviewOverlay: () -> Unit,
     onOpenDeviceCheck: () -> Unit,
     modifier: Modifier = Modifier,
@@ -475,16 +482,24 @@ fun RecordScreen(
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            Button(
+                                onClick = onToggleCallMonitor,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("toggle_call_monitor_button"),
+                            ) {
+                                Text(if (isMonitorRunning) "Monitor ON" else "Start Monitor")
+                            }
                             if (!overlayGranted) {
-                                Button(
+                                FilledTonalButton(
                                     onClick = onRequestOverlayPermission,
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("enable_overlay_permission_button"),
                                 ) {
-                                    Text("Allow Overlay Button")
+                                    Text("Allow Overlay")
                                 }
                             } else {
                                 FilledTonalButton(
@@ -493,7 +508,60 @@ fun RecordScreen(
                                         .weight(1f)
                                         .testTag("test_overlay_card_button"),
                                 ) {
-                                    Text(if (isOverlayVisible) "Hide Floating Button" else "Test Floating Button")
+                                    Text(if (isOverlayVisible) "Hide Pill" else "Test Pill")
+                                }
+                            }
+                        }
+
+                        // HyperOS 3 / Redmi Note 15 quick setup checklist
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = "HyperOS 3 / Google Phone Checklist",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Text(
+                                    text = "Phone State: ${if (phoneStateGranted) "OK" else "Tap Start/Grant"} • Overlay: ${if (overlayGranted) "OK" else "Needed"} • Battery: ${if (batteryUnrestricted) "Unrestricted" else "Set No restrictions"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "Third-party apps cannot sit inside Google Phone's own Keypad/Mute/Speaker row — the floating timer pill appears directly above it when Pop-ups & Autostart are enabled. Also check Google Phone's ⋮ More menu for built-in Record.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OutlinedButton(
+                                        onClick = onOpenXiaomiPopups,
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    ) {
+                                        Text("Pop-up Perms", maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = onOpenXiaomiAutostart,
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    ) {
+                                        Text("Autostart", maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = onOpenBatterySettings,
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                    ) {
+                                        Text("Battery", maxLines = 1)
+                                    }
                                 }
                             }
                         }

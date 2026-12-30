@@ -8,6 +8,7 @@
     <!-- Foreground service for compliant microphone recording on Android 14-16 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- Notifications for active recording status and call-state manual prompt (runtime API 33+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -73,6 +74,17 @@
             android:name=".recording.CallOverlayService"
             android:enabled="true"
             android:exported="false" />
+
+        <!-- Persistent call-state monitor service for reliable detection on HyperOS 3 / Android 16 -->
+        <service
+            android:name=".recording.CallMonitorService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Monitors telephony call state transitions to display a user-requested floating call recording timer button and start compliant recording when enabled." />
+        </service>
 
         <!-- Broadcast receiver for phone call state changes (requires READ_PHONE_STATE) -->
         <receiver

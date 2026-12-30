@@ -74,6 +74,7 @@ fun SmartCallRecorderRoot(viewModel: MainViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val activeRecording by viewModel.activeRecording.collectAsStateWithLifecycle()
     val isOverlayVisible by viewModel.isOverlayVisible.collectAsStateWithLifecycle()
+    val isMonitorRunning by viewModel.isMonitorRunning.collectAsStateWithLifecycle()
     val playback by viewModel.playbackState.collectAsStateWithLifecycle()
     val compatibility by viewModel.compatibility.collectAsStateWithLifecycle()
     val operation by viewModel.operation.collectAsStateWithLifecycle()
@@ -222,8 +223,11 @@ fun SmartCallRecorderRoot(viewModel: MainViewModel) {
                             AppTab.RECORD -> RecordScreen(
                                 recordingState = activeRecording,
                                 settings = settings,
+                                phoneStateGranted = compatibility.phoneStateGranted,
                                 overlayGranted = compatibility.overlayGranted,
+                                batteryUnrestricted = viewModel.isBatteryUnrestricted(),
                                 isOverlayVisible = isOverlayVisible,
+                                isMonitorRunning = isMonitorRunning,
                                 onStartRecording = viewModel::startManualRecording,
                                 onPauseRecording = viewModel::pauseRecording,
                                 onResumeRecording = viewModel::resumeRecording,
@@ -231,9 +235,13 @@ fun SmartCallRecorderRoot(viewModel: MainViewModel) {
                                 onInputSourceChange = viewModel::setInputSource,
                                 onAutoStartToggle = viewModel::setAutoRecordAttemptEnabled,
                                 onFloatingOverlayToggle = viewModel::setFloatingOverlayEnabled,
+                                onToggleCallMonitor = viewModel::toggleCallMonitor,
                                 onRequestOverlayPermission = {
                                     context.startActivity(viewModel.buildOverlayPermissionIntent())
                                 },
+                                onOpenBatterySettings = viewModel::openBatterySettings,
+                                onOpenXiaomiPopups = viewModel::openXiaomiOtherPermissions,
+                                onOpenXiaomiAutostart = viewModel::openXiaomiAutostart,
                                 onTogglePreviewOverlay = viewModel::togglePreviewOverlay,
                                 onOpenDeviceCheck = { viewModel.selectTab(AppTab.DEVICE) },
                             )

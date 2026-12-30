@@ -56,13 +56,24 @@ class SmartCallRecorderApp : Application() {
                 description = getString(R.string.notif_channel_call_prompt_desc)
             }
 
+            val monitorChannel = NotificationChannel(
+                CHANNEL_CALL_MONITOR,
+                "Call Monitor Service",
+                NotificationManager.IMPORTANCE_MIN,
+            ).apply {
+                description = "Keeps incoming and outgoing call detection active on HyperOS"
+                setShowBadge(false)
+            }
+
             nm.createNotificationChannel(recordingChannel)
             nm.createNotificationChannel(promptChannel)
+            nm.createNotificationChannel(monitorChannel)
         }
     }
 
     companion object {
         const val CHANNEL_RECORDING = "channel_active_recording"
         const val CHANNEL_CALL_PROMPT = "channel_call_prompt"
+        const val CHANNEL_CALL_MONITOR = "channel_call_monitor"
     }
 }

@@ -234,9 +234,10 @@ class CallOverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = dp(14)
-            y = dp(220)
+            // Sits directly above Google Phone's Keypad | Mute | Speaker | More control panel
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            x = 0
+            y = dp(188)
         }
 
         // Draggable pill with clean tap detection
@@ -258,12 +259,12 @@ class CallOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = (touchStartX - event.rawX).toInt()
-                    val dy = (event.rawY - touchStartY).toInt()
+                    val dx = (event.rawX - touchStartX).toInt()
+                    val dy = (touchStartY - event.rawY).toInt()
                     if (abs(dx) > dragThreshold || abs(dy) > dragThreshold) {
                         moved = true
-                        params.x = (initialX + dx).coerceAtLeast(0)
-                        params.y = (initialY + dy).coerceAtLeast(dp(32))
+                        params.x = initialX + dx
+                        params.y = (initialY + dy).coerceAtLeast(dp(48))
                         try {
                             windowManager?.updateViewLayout(pill, params)
                         } catch (_: Exception) {
@@ -379,7 +380,11 @@ class CallOverlayService : Service() {
         when {
             state.isRecording && !state.isPaused -> {
                 pill.background = buildPillBackground(COLOR_RECORDING_BG)
-                actionLabel?.text = "${callDirection.label.uppercase()} • TAP STOP"
+                actionLabel?.text = if (!state.hasAudioSignal && state.elapsedMs >= 3500L) {
+                    "NO AUDIO • USE SPEAKER"
+                } else {
+                    "${callDirection.label.uppercase()} • TAP STOP"
+                }
                 pauseButton?.text = "II"
                 pauseButton?.visibility = View.VISIBLE
                 (statusDot?.background as? GradientDrawable)?.setColor(Color.WHITE)
@@ -476,14 +481,22 @@ class CallOverlayService : Service() {
                 putExtra(EXTRA_AUTO_START, autoStart)
                 putExtra(EXTRA_PREVIEW_MODE, previewMode)
             }
-            context.startService(intent)
+            try {
+                context.startService(intent)
+            } catch (_: Exception) {
+                // Background start blocked by HyperOS/Android restriction; keep CallMonitorService active
+            }
         }
 
         fun hide(context: Context) {
-            val intent = Intent(context, CallOverlayService::class.java).apply {
-                action = ACTION_HIDE
+            try {
+                val intent = Intent(context, CallOverlayService::class.java).apply {
+                    action = ACTION_HIDE
+                }
+                context.startService(intent)
+            } catch (_: Exception) {
+                // ignore
             }
-            context.startService(intent)
         }
     }
 }

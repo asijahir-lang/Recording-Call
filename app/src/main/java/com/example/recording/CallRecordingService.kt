@@ -46,6 +46,7 @@ data class ActiveRecordingState(
     val activePhone: String = "",
     val activeDirection: CallDirection = CallDirection.MANUAL,
     val autoStartedByCall: Boolean = false,
+    val hasAudioSignal: Boolean = false,
     val lastError: String? = null,
     val lastSavedId: Long? = null,
 )
@@ -64,6 +65,7 @@ class CallRecordingService : Service() {
     private var currentDirection: CallDirection = CallDirection.MANUAL
     private var currentFormat: AudioFormatOption = AudioFormatOption.M4A_STANDARD
     private var currentAutoStarted: Boolean = false
+    private var maxObservedAmplitude: Int = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -204,6 +206,7 @@ class CallRecordingService : Service() {
         }
 
         accumulatedMs = 0L
+        maxObservedAmplitude = 0
         startTimeMs = System.currentTimeMillis()
         _state.value = ActiveRecordingState(
             isRecording = true,
@@ -216,6 +219,7 @@ class CallRecordingService : Service() {
             activePhone = currentPhone,
             activeDirection = currentDirection,
             autoStartedByCall = currentAutoStarted,
+            hasAudioSignal = false,
             lastError = null,
             lastSavedId = null,
         )
@@ -288,6 +292,7 @@ class CallRecordingService : Service() {
             val savedContact = currentContact
             val savedDir = currentDirection
             val savedMime = currentFormat.mimeType
+            val stayedSilent = totalElapsed >= 3000L && maxObservedAmplitude < 250
 
             serviceScope.launch(Dispatchers.IO) {
                 val measuredDuration = repo.extractDurationMs(file.absolutePath).takeIf { it > 0L }
@@ -305,11 +310,23 @@ class CallRecordingService : Service() {
                         durationMs = measuredDuration,
                         fileSizeBytes = file.length(),
                         createdAt = System.currentTimeMillis(),
-                        isVerifiedAudio = measuredDuration > 0L && file.length() > 1024L,
+                        isVerifiedAudio = !stayedSilent && measuredDuration > 0L && file.length() > 1024L,
+                        notes = if (stayedSilent) {
+                            "Silent audio detected: Android 16/HyperOS may block mic input during cellular calls without speakerphone."
+                        } else {
+                            ""
+                        },
                         sourceSignature = "mic:${file.name}",
                     ),
                 )
-                _state.value = ActiveRecordingState(lastSavedId = id)
+                _state.value = ActiveRecordingState(
+                    lastSavedId = id,
+                    lastError = if (stayedSilent) {
+                        "Saved, but audio was silent — Android 16 / HyperOS muted the mic during the call. Try Speakerphone or Google Phone's More > Record."
+                    } else {
+                        null
+                    },
+                )
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -332,6 +349,9 @@ class CallRecordingService : Service() {
                 } catch (_: Exception) {
                     0
                 }
+                if (ampRaw > maxObservedAmplitude) {
+                    maxObservedAmplitude = ampRaw
+                }
                 val normalized = (ampRaw / 24000f).coerceIn(0f, 1f)
                 val elapsed = accumulatedMs + (System.currentTimeMillis() - startTimeMs).coerceAtLeast(0L)
                 _state.update { current ->
@@ -340,6 +360,7 @@ class CallRecordingService : Service() {
                         elapsedMs = elapsed,
                         currentAmplitude = normalized,
                         waveformHistory = history,
+                        hasAudioSignal = maxObservedAmplitude >= 250,
                     )
                 }
                 delay(120L)
@@ -484,9 +505,13 @@ class CallRecordingService : Service() {
 
         fun stopIfAutoStarted(context: Context) {
             if (_state.value.isRecording && _state.value.autoStartedByCall) {
-                context.startService(Intent(context, CallRecordingService::class.java).apply {
-                    action = ACTION_STOP_IF_AUTO
-                })
+                try {
+                    context.startService(Intent(context, CallRecordingService::class.java).apply {
+                        action = ACTION_STOP_IF_AUTO
+                    })
+                } catch (_: Exception) {
+                    // ignore background restriction on OEM ROMs
+                }
             }
         }
     }

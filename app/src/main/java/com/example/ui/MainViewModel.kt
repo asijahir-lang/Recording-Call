@@ -17,8 +17,10 @@ import com.example.data.RecordingEntity
 import com.example.data.RecordingFilter
 import com.example.data.RecordingSource
 import com.example.data.ThemeMode
+import com.example.compatibility.HyperOsHelper
 import com.example.playback.PlaybackState
 import com.example.recording.ActiveRecordingState
+import com.example.recording.CallMonitorService
 import com.example.recording.CallOverlayService
 import com.example.recording.CallRecordingService
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -77,6 +79,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val activeRecording: StateFlow<ActiveRecordingState> = CallRecordingService.state
     val isOverlayVisible: StateFlow<Boolean> = CallOverlayService.isVisible
+    val isMonitorRunning: StateFlow<Boolean> = CallMonitorService.isRunning
     val playbackState: StateFlow<PlaybackState> = audioPlayer.state
 
     private val _compatibility = MutableStateFlow(probe.inspect(runActiveAudioProbe = false))
@@ -410,13 +413,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun buildOverlayPermissionIntent(): Intent =
-        Intent(
-            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:${app.packageName}"),
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun toggleCallMonitor() {
+        if (CallMonitorService.isRunning.value) {
+            CallMonitorService.stop(app)
+            _snackbarEvents.tryEmit("Call Monitor stopped.")
+        } else {
+            val started = CallMonitorService.start(app)
+            _snackbarEvents.tryEmit(
+                if (started) {
+                    "Call Monitor active — ready for incoming & outgoing calls."
+                } else {
+                    "Grant Phone State & Notification permissions first."
+                },
+            )
         }
+    }
+
+    fun ensureCallMonitorRunningIfAllowed() {
+        val report = compatibility.value
+        val s = settings.value
+        if ((s.autoRecordAttemptEnabled || s.floatingOverlayEnabled) &&
+            report.phoneStateGranted &&
+            !CallMonitorService.isRunning.value
+        ) {
+            CallMonitorService.start(app)
+        }
+    }
+
+    fun isBatteryUnrestricted(): Boolean = HyperOsHelper.isBatteryOptimizationIgnored(app)
+
+    fun openBatterySettings() {
+        try {
+            app.startActivity(HyperOsHelper.buildBatteryOptimizationIntent(app))
+        } catch (_: Exception) {
+            app.startActivity(HyperOsHelper.buildAppDetailsIntent(app))
+        }
+    }
+
+    fun openXiaomiOtherPermissions() = HyperOsHelper.openXiaomiOtherPermissions(app)
+
+    fun openXiaomiAutostart() = HyperOsHelper.openXiaomiAutostart(app)
+
+    fun buildOverlayPermissionIntent(): Intent = HyperOsHelper.buildOverlayPermissionIntent(app)
 
     fun setConsentReminderEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepo.setConsentReminderEnabled(enabled) }
