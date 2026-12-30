@@ -62,6 +62,9 @@ class CallOverlayService : Service() {
     private var observerJob: Job? = null
     private var callDirection: CallDirection = CallDirection.MANUAL
     private var callNumber: String = ""
+    private var callContact: String = ""
+    private var waitingForAnswer: Boolean = false
+    private var waitingLabel: String = "WAITING ANSWER..."
     private var isPreviewMode: Boolean = false
     private var autoStartAttemptedForCall: Boolean = false
 
@@ -85,7 +88,13 @@ class CallOverlayService : Service() {
                     return START_NOT_STICKY
                 }
                 callDirection = CallDirection.fromNameSafe(intent.getStringExtra(EXTRA_DIRECTION))
-                callNumber = intent.getStringExtra(EXTRA_PHONE).orEmpty()
+                val incomingPhone = intent.getStringExtra(EXTRA_PHONE).orEmpty()
+                val incomingContact = intent.getStringExtra(EXTRA_CONTACT).orEmpty()
+                if (incomingPhone.isNotBlank()) callNumber = incomingPhone
+                if (incomingContact.isNotBlank()) callContact = incomingContact
+                waitingForAnswer = intent.getBooleanExtra(EXTRA_WAITING_FOR_ANSWER, false)
+                waitingLabel = intent.getStringExtra(EXTRA_WAITING_LABEL)?.takeIf { it.isNotBlank() }
+                    ?: "WAITING ANSWER..."
                 isPreviewMode = intent.getBooleanExtra(EXTRA_PREVIEW_MODE, false)
                 val shouldAutoStart = intent.getBooleanExtra(EXTRA_AUTO_START, false)
 
@@ -313,12 +322,13 @@ class CallOverlayService : Service() {
 
         scope.launch {
             val settings = (application as SmartCallRecorderApp).container.settingsRepository.getSnapshot()
+            val notifInfo = CallNotificationListenerService.activeCallInfo.value
             try {
                 CallRecordingService.start(
                     context = this@CallOverlayService,
-                    title = buildCallTitle(),
-                    phone = callNumber,
-                    contact = "",
+                    title = "",
+                    phone = callNumber.ifBlank { notifInfo.phoneNumber },
+                    contact = callContact.ifBlank { notifInfo.callerName },
                     direction = callDirection,
                     inputSource = settings.inputSource,
                     format = settings.audioFormat,
@@ -340,12 +350,13 @@ class CallOverlayService : Service() {
         scope.launch {
             val settings = (application as SmartCallRecorderApp).container.settingsRepository.getSnapshot()
             if (!settings.autoRecordAttemptEnabled) return@launch
+            val notifInfo = CallNotificationListenerService.activeCallInfo.value
             try {
                 CallRecordingService.start(
                     context = this@CallOverlayService,
-                    title = buildCallTitle(),
-                    phone = callNumber,
-                    contact = "",
+                    title = "",
+                    phone = callNumber.ifBlank { notifInfo.phoneNumber },
+                    contact = callContact.ifBlank { notifInfo.callerName },
                     direction = callDirection,
                     inputSource = settings.inputSource,
                     format = settings.audioFormat,
@@ -380,10 +391,10 @@ class CallOverlayService : Service() {
         when {
             state.isRecording && !state.isPaused -> {
                 pill.background = buildPillBackground(COLOR_RECORDING_BG)
-                actionLabel?.text = if (!state.hasAudioSignal && state.elapsedMs >= 3500L) {
-                    "NO AUDIO • USE SPEAKER"
-                } else {
-                    "${callDirection.label.uppercase()} • TAP STOP"
+                actionLabel?.text = when {
+                    state.isClientSilenced -> "OS MUTED MIC • SPEAKER ON"
+                    !state.hasAudioSignal && state.elapsedMs >= 2500L -> "NO AUDIO • USE SPEAKER"
+                    else -> "${callDirection.label.uppercase()} • TAP STOP"
                 }
                 pauseButton?.text = "II"
                 pauseButton?.visibility = View.VISIBLE
@@ -398,7 +409,11 @@ class CallOverlayService : Service() {
             }
             else -> {
                 pill.background = buildPillBackground(COLOR_IDLE_BG)
-                actionLabel?.text = if (isPreviewMode) "TAP TO TEST REC" else "TAP TO REC"
+                actionLabel?.text = when {
+                    isPreviewMode -> "TAP TO TEST REC"
+                    waitingForAnswer -> waitingLabel
+                    else -> "TAP TO REC"
+                }
                 pauseButton?.visibility = View.GONE
                 (statusDot?.background as? GradientDrawable)?.setColor(Color.parseColor("#F26468"))
             }
@@ -460,7 +475,10 @@ class CallOverlayService : Service() {
         const val ACTION_HIDE = "com.example.recording.OVERLAY_HIDE"
         const val EXTRA_DIRECTION = "extra_direction"
         const val EXTRA_PHONE = "extra_phone"
+        const val EXTRA_CONTACT = "extra_contact"
         const val EXTRA_AUTO_START = "extra_auto_start"
+        const val EXTRA_WAITING_FOR_ANSWER = "extra_waiting_for_answer"
+        const val EXTRA_WAITING_LABEL = "extra_waiting_label"
         const val EXTRA_PREVIEW_MODE = "extra_preview_mode"
 
         private val _isVisible = MutableStateFlow(false)
@@ -470,7 +488,10 @@ class CallOverlayService : Service() {
             context: Context,
             direction: CallDirection,
             phoneNumber: String = "",
+            contactName: String = "",
             autoStart: Boolean = false,
+            waitingForAnswer: Boolean = false,
+            waitingLabel: String = "WAITING ANSWER...",
             previewMode: Boolean = false,
         ) {
             if (!Settings.canDrawOverlays(context)) return
@@ -478,7 +499,10 @@ class CallOverlayService : Service() {
                 action = ACTION_SHOW
                 putExtra(EXTRA_DIRECTION, direction.name)
                 putExtra(EXTRA_PHONE, phoneNumber)
+                putExtra(EXTRA_CONTACT, contactName)
                 putExtra(EXTRA_AUTO_START, autoStart)
+                putExtra(EXTRA_WAITING_FOR_ANSWER, waitingForAnswer)
+                putExtra(EXTRA_WAITING_LABEL, waitingLabel)
                 putExtra(EXTRA_PREVIEW_MODE, previewMode)
             }
             try {

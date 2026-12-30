@@ -6,6 +6,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
@@ -47,6 +49,7 @@ data class ActiveRecordingState(
     val activeDirection: CallDirection = CallDirection.MANUAL,
     val autoStartedByCall: Boolean = false,
     val hasAudioSignal: Boolean = false,
+    val isClientSilenced: Boolean = false,
     val lastError: String? = null,
     val lastSavedId: Long? = null,
 )
@@ -66,6 +69,10 @@ class CallRecordingService : Service() {
     private var currentFormat: AudioFormatOption = AudioFormatOption.M4A_STANDARD
     private var currentAutoStarted: Boolean = false
     private var maxObservedAmplitude: Int = 0
+    private var detectedClientSilenced: Boolean = false
+    private var recordingCreatedAtMs: Long = 0L
+    private var changedSpeakerphoneByService: Boolean = false
+    private var previousSpeakerphoneState: Boolean = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -129,22 +136,50 @@ class CallRecordingService : Service() {
 
         val app = application as SmartCallRecorderApp
         val repo = app.container.recordingRepository
-        currentFormat = format
-        currentPhone = phone.trim()
-        currentContact = contact.trim()
-        currentDirection = direction
+        val activeNotifInfo = CallNotificationListenerService.activeCallInfo.value
+        val nowMs = System.currentTimeMillis()
+        recordingCreatedAtMs = nowMs
 
-        val fallbackLabel = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
-        currentTitle = titleInput.trim().ifBlank {
-            when {
-                currentContact.isNotBlank() -> currentContact
-                currentPhone.isNotBlank() -> currentPhone
-                else -> "Recording $fallbackLabel"
-            }
+        currentFormat = format
+        currentDirection = direction
+        currentPhone = phone.trim()
+            .ifBlank { activeNotifInfo.phoneNumber.trim() }
+        currentContact = contact.trim()
+            .ifBlank { activeNotifInfo.callerName.trim() }
+        if (currentPhone.isBlank() && currentContact.isNotBlank()) {
+            currentPhone = repo.lookupPhoneByContactName(currentContact)
+        }
+        if (currentContact.isBlank() && currentPhone.isNotBlank()) {
+            currentContact = repo.lookupContactName(currentPhone)
         }
 
-        val destFile = repo.newRecordingFile(format.extension)
+        currentTitle = CallNaming.buildCallDisplayTitle(
+            userTitle = titleInput,
+            phoneNumber = currentPhone,
+            contactName = currentContact,
+            direction = currentDirection,
+            timestampMs = nowMs,
+        )
+
+        val destFile = repo.newCallRecordingFile(
+            phoneNumber = currentPhone,
+            contactName = currentContact,
+            direction = currentDirection,
+            timestampMs = nowMs,
+            extension = format.extension,
+        )
         outputFile = destFile
+
+        // Optional best-effort auto-speakerphone for cellular calls when explicitly enabled by user
+        changedSpeakerphoneByService = false
+        if (direction != CallDirection.MANUAL) {
+            serviceScope.launch {
+                val settings = app.container.settingsRepository.getSnapshot()
+                if (settings.autoSpeakerphoneEnabled) {
+                    tryEnableSpeakerphone()
+                }
+            }
+        }
 
         val candidates = buildList {
             when (inputSource) {
@@ -207,6 +242,7 @@ class CallRecordingService : Service() {
 
         accumulatedMs = 0L
         maxObservedAmplitude = 0
+        detectedClientSilenced = false
         startTimeMs = System.currentTimeMillis()
         _state.value = ActiveRecordingState(
             isRecording = true,
@@ -220,6 +256,7 @@ class CallRecordingService : Service() {
             activeDirection = currentDirection,
             autoStartedByCall = currentAutoStarted,
             hasAudioSignal = false,
+            isClientSilenced = false,
             lastError = null,
             lastSavedId = null,
         )
@@ -285,44 +322,77 @@ class CallRecordingService : Service() {
 
         val app = application as SmartCallRecorderApp
         val repo = app.container.recordingRepository
+        restoreSpeakerphoneIfChanged()
 
         if (file != null && file.exists() && file.length() > 0L && stopError == null) {
-            val savedTitle = currentTitle
-            val savedPhone = currentPhone
-            val savedContact = currentContact
+            val activeNotif = CallNotificationListenerService.activeCallInfo.value
+            val savedPhoneRaw = currentPhone.ifBlank { activeNotif.phoneNumber.trim() }
+            val savedContactRaw = currentContact.ifBlank { activeNotif.callerName.trim() }
             val savedDir = currentDirection
             val savedMime = currentFormat.mimeType
-            val stayedSilent = totalElapsed >= 3000L && maxObservedAmplitude < 250
+            val savedAtMs = recordingCreatedAtMs.takeIf { it > 0L } ?: System.currentTimeMillis()
+            val savedTitleInput = currentTitle
+            val stayedSilent = detectedClientSilenced || (totalElapsed >= 2500L && maxObservedAmplitude < 250)
 
             serviceScope.launch(Dispatchers.IO) {
                 val measuredDuration = repo.extractDurationMs(file.absolutePath).takeIf { it > 0L }
                     ?: totalElapsed
-                val resolvedContact = savedContact.ifBlank { repo.lookupContactName(savedPhone) }
+                val resolvedPhone = savedPhoneRaw.ifBlank { repo.lookupPhoneByContactName(savedContactRaw) }
+                val resolvedContact = savedContactRaw.ifBlank { repo.lookupContactName(resolvedPhone) }
+
+                // If caller number or contact arrived after call started, rename file & title cleanly
+                var finalFile = file
+                val finalTitle = CallNaming.buildCallDisplayTitle(
+                    userTitle = if (savedTitleInput.startsWith("Incoming Call") ||
+                        savedTitleInput.startsWith("Outgoing Call")
+                    ) "" else savedTitleInput,
+                    phoneNumber = resolvedPhone,
+                    contactName = resolvedContact,
+                    direction = savedDir,
+                    timestampMs = savedAtMs,
+                )
+                if (resolvedPhone.isNotBlank() && !file.name.contains(resolvedPhone.replace(Regex("""[^A-Za-z0-9+]"""), ""))) {
+                    val betterFile = repo.newCallRecordingFile(
+                        phoneNumber = resolvedPhone,
+                        contactName = resolvedContact,
+                        direction = savedDir,
+                        timestampMs = savedAtMs,
+                        extension = currentFormat.extension,
+                    )
+                    if (file.renameTo(betterFile)) {
+                        finalFile = betterFile
+                    }
+                }
+
                 val id = repo.insertRecording(
                     RecordingEntity(
-                        title = savedTitle,
-                        phoneNumber = savedPhone,
+                        title = finalTitle,
+                        phoneNumber = resolvedPhone,
                         contactName = resolvedContact,
                         direction = savedDir.name,
                         sourceType = RecordingSource.MICROPHONE.name,
-                        filePath = file.absolutePath,
+                        filePath = finalFile.absolutePath,
                         mimeType = savedMime,
                         durationMs = measuredDuration,
-                        fileSizeBytes = file.length(),
-                        createdAt = System.currentTimeMillis(),
-                        isVerifiedAudio = !stayedSilent && measuredDuration > 0L && file.length() > 1024L,
+                        fileSizeBytes = finalFile.length(),
+                        createdAt = savedAtMs,
+                        isVerifiedAudio = !stayedSilent && measuredDuration > 0L && finalFile.length() > 1024L,
                         notes = if (stayedSilent) {
-                            "Silent audio detected: Android 16/HyperOS may block mic input during cellular calls without speakerphone."
+                            if (detectedClientSilenced) {
+                                "Android 16 silenced microphone input during this cellular call. Turn Speaker ON (or check dialer Record)."
+                            } else {
+                                "Silent audio detected: Android 16/HyperOS blocked call audio without speakerphone."
+                            }
                         } else {
                             ""
                         },
-                        sourceSignature = "mic:${file.name}",
+                        sourceSignature = "mic:${finalFile.name}",
                     ),
                 )
                 _state.value = ActiveRecordingState(
                     lastSavedId = id,
                     lastError = if (stayedSilent) {
-                        "Saved, but audio was silent — Android 16 / HyperOS muted the mic during the call. Try Speakerphone or Google Phone's More > Record."
+                        "Android 16 / HyperOS muted the mic during this call (silent file). Turn Speaker ON or enable Auto-Speakerphone."
                     } else {
                         null
                     },
@@ -342,7 +412,9 @@ class CallRecordingService : Service() {
 
     private fun startTicker() {
         tickerJob?.cancel()
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         tickerJob = serviceScope.launch {
+            var tickCount = 0
             while (isActive) {
                 val ampRaw = try {
                     mediaRecorder?.maxAmplitude ?: 0
@@ -352,6 +424,22 @@ class CallRecordingService : Service() {
                 if (ampRaw > maxObservedAmplitude) {
                     maxObservedAmplitude = ampRaw
                 }
+
+                // Check Android 10+ OS-level mic silence indicator once per second
+                var silencedNow = detectedClientSilenced
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && tickCount % 8 == 0 && audioManager != null) {
+                    silencedNow = try {
+                        val configs = audioManager.activeRecordingConfigurations
+                        configs.any { it.isClientSilenced }
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (silencedNow) {
+                        detectedClientSilenced = true
+                    }
+                }
+                tickCount++
+
                 val normalized = (ampRaw / 24000f).coerceIn(0f, 1f)
                 val elapsed = accumulatedMs + (System.currentTimeMillis() - startTimeMs).coerceAtLeast(0L)
                 _state.update { current ->
@@ -360,11 +448,54 @@ class CallRecordingService : Service() {
                         elapsedMs = elapsed,
                         currentAmplitude = normalized,
                         waveformHistory = history,
-                        hasAudioSignal = maxObservedAmplitude >= 250,
+                        hasAudioSignal = maxObservedAmplitude >= 250 && !silencedNow,
+                        isClientSilenced = silencedNow,
                     )
                 }
                 delay(120L)
             }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun tryEnableSpeakerphone() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        try {
+            previousSpeakerphoneState = am.isSpeakerphoneOn
+            if (!previousSpeakerphoneState) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val speaker = am.availableCommunicationDevices
+                        .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                    if (speaker != null) {
+                        val ok = am.setCommunicationDevice(speaker)
+                        if (ok) {
+                            changedSpeakerphoneByService = true
+                            return
+                        }
+                    }
+                }
+                am.isSpeakerphoneOn = true
+                changedSpeakerphoneByService = am.isSpeakerphoneOn
+            }
+        } catch (_: Exception) {
+            // Best-effort only; Android 16 may block non-dialer speakerphone switching
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun restoreSpeakerphoneIfChanged() {
+        if (!changedSpeakerphoneByService) return
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                am.clearCommunicationDevice()
+            } else {
+                am.isSpeakerphoneOn = previousSpeakerphoneState
+            }
+        } catch (_: Exception) {
+            // ignore
+        } finally {
+            changedSpeakerphoneByService = false
         }
     }
 
@@ -425,6 +556,7 @@ class CallRecordingService : Service() {
 
     override fun onDestroy() {
         tickerJob?.cancel()
+        restoreSpeakerphoneIfChanged()
         try {
             mediaRecorder?.release()
         } catch (_: Exception) {

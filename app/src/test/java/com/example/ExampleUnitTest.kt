@@ -55,4 +55,36 @@ class ExampleUnitTest {
         assertEquals("512 B", FormatUtils.formatBytes(512L))
         assertEquals("2.0 KB", FormatUtils.formatBytes(2048L))
     }
+
+    @Test
+    fun callNaming_extractsPhoneAndIgnoresCallTimers() {
+        assertEquals("+8801712345678", com.example.recording.CallNaming.extractPhoneNumber("Calling +880 1712-345678"))
+        assertEquals("", com.example.recording.CallNaming.extractPhoneNumber("00:12"))
+        assertEquals("", com.example.recording.CallNaming.extractPhoneNumber("1:04:05"))
+        assertEquals("", com.example.recording.CallNaming.extractPhoneNumber("Grameenphone"))
+    }
+
+    @Test
+    fun callNaming_formatsTitleAndFilenameWithNumberDateAndTime() {
+        val ts = 1_798_626_564_000L // deterministic timestamp
+        val title = com.example.recording.CallNaming.buildCallDisplayTitle(
+            userTitle = "",
+            phoneNumber = "+8801712345678",
+            contactName = "JAN G",
+            direction = CallDirection.OUTGOING,
+            timestampMs = ts,
+        )
+        assertTrue(title.contains("JAN G"))
+        assertTrue(title.contains("+8801712345678"))
+        assertTrue(title.contains("•"))
+
+        val fileName = com.example.recording.CallNaming.buildCallFileBaseName(
+            phoneNumber = "+8801712345678",
+            contactName = "JAN G",
+            direction = CallDirection.OUTGOING,
+            timestampMs = ts,
+        )
+        assertTrue(fileName.startsWith("OUT_+8801712345678_"))
+        assertTrue(fileName.contains("2026-"))
+    }
 }

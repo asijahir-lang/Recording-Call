@@ -20,6 +20,8 @@ data class AppSettings(
     val audioFormat: AudioFormatOption = AudioFormatOption.M4A_STANDARD,
     val inputSource: RecorderInputSource = RecorderInputSource.MIC,
     val autoRecordAttemptEnabled: Boolean = true,
+    val waitForCallAnswer: Boolean = true,
+    val autoSpeakerphoneEnabled: Boolean = false,
     val floatingOverlayEnabled: Boolean = true,
     val autoStopOnCallEnd: Boolean = true,
     val callPromptNotificationEnabled: Boolean = true,
@@ -38,6 +40,8 @@ class SettingsRepository(private val context: Context) {
         val AUDIO_FORMAT = stringPreferencesKey("audio_format")
         val INPUT_SOURCE = stringPreferencesKey("input_source")
         val AUTO_RECORD_ATTEMPT = booleanPreferencesKey("auto_record_attempt")
+        val WAIT_FOR_CALL_ANSWER = booleanPreferencesKey("wait_for_call_answer")
+        val AUTO_SPEAKERPHONE = booleanPreferencesKey("auto_speakerphone")
         val FLOATING_OVERLAY = booleanPreferencesKey("floating_overlay_enabled")
         val AUTO_STOP_ON_CALL_END = booleanPreferencesKey("auto_stop_on_call_end")
         val CALL_PROMPT_NOTIFICATION = booleanPreferencesKey("call_prompt_notification")
@@ -55,6 +59,8 @@ class SettingsRepository(private val context: Context) {
             audioFormat = AudioFormatOption.fromNameSafe(prefs[Keys.AUDIO_FORMAT]),
             inputSource = RecorderInputSource.fromNameSafe(prefs[Keys.INPUT_SOURCE]),
             autoRecordAttemptEnabled = prefs[Keys.AUTO_RECORD_ATTEMPT] ?: true,
+            waitForCallAnswer = prefs[Keys.WAIT_FOR_CALL_ANSWER] ?: true,
+            autoSpeakerphoneEnabled = prefs[Keys.AUTO_SPEAKERPHONE] ?: false,
             floatingOverlayEnabled = prefs[Keys.FLOATING_OVERLAY] ?: true,
             autoStopOnCallEnd = prefs[Keys.AUTO_STOP_ON_CALL_END] ?: true,
             callPromptNotificationEnabled = prefs[Keys.CALL_PROMPT_NOTIFICATION] ?: true,
@@ -80,6 +86,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoRecordAttemptEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.AUTO_RECORD_ATTEMPT] = enabled }
+    }
+
+    suspend fun setWaitForCallAnswer(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.WAIT_FOR_CALL_ANSWER] = enabled }
+    }
+
+    suspend fun setAutoSpeakerphoneEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.AUTO_SPEAKERPHONE] = enabled }
     }
 
     suspend fun setFloatingOverlayEnabled(enabled: Boolean) {

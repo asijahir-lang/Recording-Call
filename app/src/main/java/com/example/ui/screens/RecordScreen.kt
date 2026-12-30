@@ -80,6 +80,7 @@ fun RecordScreen(
     phoneStateGranted: Boolean,
     overlayGranted: Boolean,
     batteryUnrestricted: Boolean,
+    notificationAccessGranted: Boolean,
     isOverlayVisible: Boolean,
     isMonitorRunning: Boolean,
     onStartRecording: (title: String, phone: String, contact: String, direction: CallDirection) -> Unit,
@@ -88,9 +89,12 @@ fun RecordScreen(
     onStopRecording: () -> Unit,
     onInputSourceChange: (RecorderInputSource) -> Unit,
     onAutoStartToggle: (Boolean) -> Unit,
+    onWaitForAnswerToggle: (Boolean) -> Unit,
+    onAutoSpeakerphoneToggle: (Boolean) -> Unit,
     onFloatingOverlayToggle: (Boolean) -> Unit,
     onToggleCallMonitor: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
+    onOpenNotificationAccess: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenXiaomiPopups: () -> Unit,
     onOpenXiaomiAutostart: () -> Unit,
@@ -464,6 +468,50 @@ fun RecordScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
+                                    text = "Start Only After Call Answered",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = "Incoming starts when answered; outgoing waits for active call timer (enable Answer & Caller Access below).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Switch(
+                                checked = settings.waitForCallAnswer,
+                                onCheckedChange = onWaitForAnswerToggle,
+                                modifier = Modifier.testTag("toggle_wait_for_answer"),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Auto-Speakerphone (Best-Effort)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = "Tries turning Speaker ON during calls so mic can hear both sides on Android 16 (HyperOS may still require manual tap).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Switch(
+                                checked = settings.autoSpeakerphoneEnabled,
+                                onCheckedChange = onAutoSpeakerphoneToggle,
+                                modifier = Modifier.testTag("toggle_auto_speakerphone"),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
                                     text = "Floating Button with Live Timer",
                                     style = MaterialTheme.typography.titleSmall,
                                 )
@@ -528,15 +576,26 @@ fun RecordScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                                 Text(
-                                    text = "Phone State: ${if (phoneStateGranted) "OK" else "Tap Start/Grant"} • Overlay: ${if (overlayGranted) "OK" else "Needed"} • Battery: ${if (batteryUnrestricted) "Unrestricted" else "Set No restrictions"}",
+                                    text = "Phone State: ${if (phoneStateGranted) "OK" else "Needed"} • Overlay: ${if (overlayGranted) "OK" else "Needed"} • Answer/Caller: ${if (notificationAccessGranted) "OK" else "Needed"} • Battery: ${if (batteryUnrestricted) "Unrestricted" else "Restrict check"}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    text = "Third-party apps cannot sit inside Google Phone's own Keypad/Mute/Speaker row — the floating timer pill appears directly above it when Pop-ups & Autostart are enabled. Also check Google Phone's ⋮ More menu for built-in Record.",
+                                    text = "Enable Answer/Caller Access so outgoing calls start ONLY when answered and saved files automatically include caller number, date & time (no Call Log permission needed).",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                FilledTonalButton(
+                                    onClick = onOpenNotificationAccess,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("enable_caller_access_button"),
+                                ) {
+                                    Text(
+                                        if (notificationAccessGranted) "Answer & Caller Access: Enabled"
+                                        else "Enable Answer & Caller Access",
+                                    )
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),

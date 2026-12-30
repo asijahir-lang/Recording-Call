@@ -386,6 +386,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepo.setAutoRecordAttemptEnabled(enabled) }
     }
 
+    fun setWaitForCallAnswer(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setWaitForCallAnswer(enabled) }
+    }
+
+    fun setAutoSpeakerphoneEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepo.setAutoSpeakerphoneEnabled(enabled) }
+    }
+
     fun setFloatingOverlayEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepo.setFloatingOverlayEnabled(enabled) }
     }
@@ -441,6 +449,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun isBatteryUnrestricted(): Boolean = HyperOsHelper.isBatteryOptimizationIgnored(app)
+
+    fun isNotificationAccessEnabled(): Boolean =
+        com.example.recording.CallNotificationListenerService.isNotificationAccessEnabled(app)
+
+    fun openNotificationAccessSettings() = HyperOsHelper.openNotificationAccessSettings(app)
 
     fun openBatterySettings() {
         try {

@@ -22,6 +22,9 @@
     <!-- Optional overlay permission so user can display the draggable record+timer pill over call screens -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- Normal permission for optional user-enabled Auto-Speakerphone during calls -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
     <!-- Scoped package queries for HyperOS / Xiaomi & Google dialer compatibility checks -->
     <queries>
         <package android:name="com.android.incallui" />
@@ -84,6 +87,18 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Monitors telephony call state transitions to display a user-requested floating call recording timer button and start compliant recording when enabled." />
+        </service>
+
+        <!-- Optional notification listener for exact outgoing call-answered detection and caller number/name without READ_CALL_LOG -->
+        <service
+            android:name=".recording.CallNotificationListenerService"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Smart Call Answer &amp; Caller Detection"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <!-- Broadcast receiver for phone call state changes (requires READ_PHONE_STATE) -->

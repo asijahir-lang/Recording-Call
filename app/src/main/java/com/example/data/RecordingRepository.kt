@@ -98,6 +98,27 @@ class RecordingRepository(
         return File(recordingsDir, "call_${stamp}_$suffix.$extension")
     }
 
+    fun newCallRecordingFile(
+        phoneNumber: String,
+        contactName: String,
+        direction: CallDirection,
+        timestampMs: Long,
+        extension: String = "m4a",
+    ): File {
+        val base = com.example.recording.CallNaming.buildCallFileBaseName(
+            phoneNumber = phoneNumber,
+            contactName = contactName,
+            direction = direction,
+            timestampMs = timestampMs,
+        )
+        var candidate = File(recordingsDir, "$base.$extension")
+        if (candidate.exists()) {
+            val suffix = UUID.randomUUID().toString().take(4)
+            candidate = File(recordingsDir, "${base}_$suffix.$extension")
+        }
+        return candidate
+    }
+
     fun extractDurationMs(filePath: String): Long {
         val retriever = MediaMetadataRetriever()
         return try {
@@ -287,6 +308,31 @@ class RecordingRepository(
                 null,
             )?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+            }.orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun lookupPhoneByContactName(displayName: String): String {
+        val clean = displayName.trim()
+        if (clean.isBlank()) return ""
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_CONTACTS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) return ""
+
+        return try {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} = ?",
+                arrayOf(clean),
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0).orEmpty().replace(Regex("""[\s\-]"""), "")
+                else ""
             }.orEmpty()
         } catch (_: Exception) {
             ""
